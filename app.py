@@ -1,5 +1,6 @@
 
 import os
+import gradio as gr
 from dotenv import load_dotenv
 from openai import OpenAI
 
@@ -9,13 +10,20 @@ from tools import tools, handle_tool_calls
 # Load environment variables
 load_dotenv()
 
+# Check API key
+api_key = os.getenv("GOOGLE_API_KEY")
+
+if not api_key:
+    raise ValueError("GOOGLE_API_KEY not found in .env file")
+
 # Gemini initialization
 gemini = OpenAI(
-    api_key=os.getenv("GEMINI_API_KEY"),
+    api_key=api_key,
     base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
 )
 
-MODEL_NAME = "gemini-2.5-flash"
+MODEL_NAME = "gemini-3.5-flash"
+
 
 def chat(message, history):
 
@@ -68,12 +76,12 @@ def chat(message, history):
 
             assistant_message = response.choices[0].message
 
-            # Preserve the assistant's tool call request
+            # Preserve assistant tool call request
             messages.append(
                 assistant_message.model_dump(exclude_none=True)
             )
 
-            # Execute requested tools
+            # Execute tools
             results = handle_tool_calls(
                 assistant_message.tool_calls
             )
@@ -102,9 +110,18 @@ def chat(message, history):
         print("ERROR DETAILS:", repr(e))
 
         if getattr(e, "response", None) is not None:
-            print(
-                "API RESPONSE:",
-                getattr(e.response, "text", "No response body")
-            )
+            print("API RESPONSE:", e.response.text)
 
         return "I'm experiencing a technical issue. Please try again."
+
+
+# Gradio interface
+demo = gr.ChatInterface(
+    fn=chat,
+    type="messages",
+    title="My AI Digital Twin",
+    description="Chat with my AI Digital Twin."
+)
+
+if __name__ == "__main__":
+    demo.launch()
